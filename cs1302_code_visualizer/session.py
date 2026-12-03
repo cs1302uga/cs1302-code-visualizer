@@ -69,6 +69,7 @@ class RenderingSession:
         self._traces: dict[str, str] = {}
         self._batch_tracer: BatchTracerClient | None = None
         self._batch_java_home: Path | None = None
+        self._batch_jdk_identity: object = None
 
     def __enter__(self) -> Self:
         """Return this session for explicit ownership in a with statement."""
@@ -93,11 +94,12 @@ class RenderingSession:
                 )
             return self._batch_tracer
 
-    def _batch_tracer_for_home(self, java_home: Path | None) -> BatchTracerClient | None:
+    def _batch_tracer_for_home(self, java_home: Path | None, jdk_identity: object = None) -> BatchTracerClient | None:
         """Bind the first executed batch request to its requested JDK.
 
         Args:
             java_home: Resolved JDK directory, or None for automatic selection.
+            jdk_identity: Verified content identity, when content caching is enabled.
 
         Returns:
             The compatible shared client, or None if a different JDK is bound.
@@ -110,8 +112,9 @@ class RenderingSession:
                 raise RuntimeError("Rendering session is closed")
             if self._batch_tracer is None:
                 self._batch_java_home = java_home
+                self._batch_jdk_identity = jdk_identity
                 return self.batch_tracer
-            if java_home != self._batch_java_home:
+            if java_home != self._batch_java_home or jdk_identity != self._batch_jdk_identity:
                 return None
             return self._batch_tracer
 
@@ -227,9 +230,11 @@ class RenderingSession:
             requested_home = values["java_home"]
             requested_home = Path(requested_home).resolve() if requested_home is not None else None
 
+        jdk_identity: object = None
+
         def _execute_raw() -> str:
             """Execute an uncached request using a compatible batch client or legacy tracer."""
-            batch_client = self._batch_tracer_for_home(requested_home) if use_batch else None
+            batch_client = self._batch_tracer_for_home(requested_home, jdk_identity) if use_batch else None
             if batch_client is not None:
                 stdin_val: str = values.get("stdin") or ""
                 stdin_file = values.get("stdin_file")
@@ -282,6 +287,7 @@ class RenderingSession:
         cache_values = dict(values)
         if self.cache_identity is not None:
             cache_values = self.cache_identity.project(values)
+            jdk_identity = cache_values["java_home"]
         else:
             java_home_key = str(values["java_home"])
             cache_values["java_home"] = java_home_key

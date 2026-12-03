@@ -270,3 +270,32 @@ def test_implicit_jar_dependencies_cannot_bypass_validation(inputs, name, conten
         archive.writestr(name, content)
     with pytest.raises(ValueError, match="unsupported"):
         policy().project({"java_home": home, "extra_tracer_args": classpath(jars)})
+
+
+def test_batch_jdk_replacement_uses_fresh_process_and_safe_disk_record(inputs, tmp_path, monkeypatch):
+    from cs1302_code_visualizer import session as session_module
+
+    home, _, _ = inputs
+    executions = []
+
+    def oneshot(*args, **kwargs):
+        executions.append("fresh")
+        return '{"jdk": "new"}'
+
+    monkeypatch.setattr(trace_generator, "generate_trace", oneshot)
+    client = Mock()
+    client.execute.return_value = {"jdk": "old"}
+    factory = Mock(return_value=client)
+    monkeypatch.setattr(session_module, "BatchTracerClient", factory)
+    cache = tmp_path / "cache"
+    with RenderingSession(cache_dir=cache, cache_identity=policy()) as session:
+        assert json.loads(session.generate_trace(home, "source")) == {"jdk": "old"}
+        session.generate_trace(home, "other source")
+        assert client.execute.call_count == 2
+        (home / "lib/modules").write_bytes(b"replacement runtime")
+        assert json.loads(session.generate_trace(home, "source")) == {"jdk": "new"}
+        assert client.execute.call_count == 2
+    with RenderingSession(cache_dir=cache, cache_identity=policy()) as session:
+        assert json.loads(session.generate_trace(home, "source")) == {"jdk": "new"}
+    assert executions == ["fresh"]
+    factory.assert_called_once()
