@@ -31,6 +31,7 @@ from .browser_driver import (
     render_html,
     render_html_cli,
 )
+from .cache_identity import TraceCacheIdentity
 from .errors import (
     BreakpointResolutionError,
     CodeVisError,
@@ -67,6 +68,7 @@ __all__ = [
     "RenderError",
     "RenderingSession",
     "StringStyle",
+    "TraceCacheIdentity",
     "TraceGeneratorError",
     "TracerDownloadError",
     "generate_image",
