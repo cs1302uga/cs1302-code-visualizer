@@ -81,6 +81,57 @@ with RenderingSession(max_browsers=2, cache_dir=Path(".cache/traces")) as sessio
 
 A session reuses browsers. Trace caching is separate: omit `cache_dir` for no persistent cache; set `cache_traces=True` for memory-only caching. By default, every request executes Java again. Cache keys include execution arguments, JDK release identity, and tracer URL and checksum. Different breakpoint selections and occurrence settings remain distinct. Failed requests are not cached; damaged cache entries are regenerated.
 
+### Share trace caches across input locations
+
+The default cache binds literal JDK and argument paths. For controlled programs,
+opt into a separate content identity policy:
+
+```python
+from cs1302_code_visualizer import RenderingSession, TraceCacheIdentity
+
+with RenderingSession(
+    cache_dir=Path(".cache/shared-traces"),
+    cache_identity=TraceCacheIdentity(paths_unobservable=True),
+) as session:
+    trace = session.generate_trace(
+        Path("/opt/jdk-25"),
+        java_source,
+        breakpoints={3, 4},
+        extra_tracer_args=["--class-path=/opt/dependencies/example.jar"],
+    )
+```
+
+`paths_unobservable=True` is a caller guarantee: the program's output and trace
+must not depend on `java.home`, `java.class.path`, stack-trace filenames, or other
+filesystem locations. External inputs and the host environment must also be
+equivalent wherever the cache is shared. This policy does not normalize the Java
+process's observable paths or make arbitrary programs safe to cache.
+
+Execution still receives the original paths. Only cache identity changes:
+
+- An explicit JDK home is required. Its complete file tree is hashed, including
+  launchers, modules, native libraries, configuration, relative names, and file
+  modes. The `release` file alone is insufficient. File symlinks bind their target
+  bytes; directory symlinks, missing files, and unreadable inputs are rejected.
+- Each `--class-path=...` argument binds the SHA-256 hashes of its JARs in order,
+  using the host's classpath separator. Entries must be explicit standalone JAR
+  files. Empty entries, wildcards, directories, and manifest `Class-Path`
+  dependencies or JAR indexes are rejected. Other spellings (including split `--class-path`
+  arguments) and unknown flags remain fully bound as literal arguments.
+- Stdin files bind their bytes instead of their locations. Source, breakpoints,
+  stdin strings, execution flags, session JVM flags, and the tracer pin remain
+  part of the key.
+
+Files are rehashed before every cache lookup, including memory-cache lookups.
+This costs a full JDK read per request; the policy does not trust caller-supplied
+hashes or file timestamps. Keep all inputs unchanged from identity calculation
+through execution. Concurrent modification is outside this contract.
+
+The policy applies to every cached trace in the session, including traces
+requested through the rendering APIs. It does not enable caching by itself.
+Schema 3 keys regenerate earlier raw records on first use; old records remain
+eligible for normal pruning. Default and opted-in records never share a key.
+
 A session leases browsers exclusively and keeps at most `max_browsers` alive across DPI settings. Reuse requires matching DPI, headless, and debug settings. Each render loads a fresh frontend document. Failed render or viewport reset discards the browser without retrying the request; the next request replaces it. The context manager closes browsers even after an exception. Sessions do not span processes or separate runs.
 
 Persistent traces are not removed automatically:

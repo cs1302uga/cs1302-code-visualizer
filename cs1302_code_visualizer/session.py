@@ -17,6 +17,7 @@ from typing import Any, Self
 
 from . import trace_generator
 from .batch_tracer import BatchTraceJob, BatchTracerClient
+from .cache_identity import TraceCacheIdentity
 from .errors import CodeVisTraceGeneratorError
 
 _TRACE_SIGNATURE = inspect.signature(trace_generator.generate_trace)
@@ -28,6 +29,8 @@ class RenderingSession:
     Requests lease browsers exclusively. A failed request discards its browser;
     different DPI settings never share the same instance. ``cache_dir`` enables
     persistent traces; ``cache_traces=True`` enables memory-only trace caching.
+    ``cache_identity`` opts into verified content keys for controlled programs
+    whose input paths are unobservable; None preserves literal path identity.
     Persistent tracer reuse via ``code-tracer batch-trace`` is enabled by default.
     """
 
@@ -37,6 +40,7 @@ class RenderingSession:
         cache_dir: Path | None = None,
         *,
         cache_traces: bool = False,
+        cache_identity: TraceCacheIdentity | None = None,
         use_batch_tracer: bool = True,
         tracer_workers: int = 1,
         max_jobs_per_worker: int = 100,
@@ -50,6 +54,7 @@ class RenderingSession:
         if max_jobs_per_worker < 1:
             raise ValueError("max_jobs_per_worker must be positive")
         self.max_browsers = max_browsers
+        self.cache_identity = cache_identity
         self.cache_dir = cache_dir
         self.cache_traces = cache_traces or cache_dir is not None
         self.use_batch_tracer = use_batch_tracer
@@ -274,21 +279,27 @@ class RenderingSession:
         if not self.cache_traces:
             return _execute_raw()
 
-        java_home_key = str(values["java_home"])
-        values["java_home"] = java_home_key
-        release = Path(java_home_key) / "release"
-        values["jdk_release"] = release.read_text() if release.is_file() else None
-        values["breakpoints"] = sorted(values["breakpoints"])
-        values["tracer"] = trace_generator.read_tracer_url_and_sum_from_toml()
-        values["schema"] = 2
-        cached_stdin_file = values.get("stdin_file")
-        if cached_stdin_file is not None:
-            file_path = Path(cached_stdin_file)
-            values["stdin_file_content"] = (
-                file_path.read_text(encoding="utf-8") if file_path.is_file() else None
-            )
-            values["stdin_file"] = str(file_path)
-        key = hashlib.sha256(json.dumps(values, sort_keys=True).encode()).hexdigest()
+        cache_values = dict(values)
+        if self.cache_identity is not None:
+            cache_values = self.cache_identity.project(values)
+        else:
+            java_home_key = str(values["java_home"])
+            cache_values["java_home"] = java_home_key
+            release = Path(java_home_key) / "release"
+            cache_values["jdk_release"] = release.read_text() if release.is_file() else None
+            cached_stdin_file = values.get("stdin_file")
+            if cached_stdin_file is not None:
+                file_path = Path(cached_stdin_file)
+                cache_values["stdin_file_content"] = (
+                    file_path.read_text(encoding="utf-8") if file_path.is_file() else None
+                )
+                cache_values["stdin_file"] = str(file_path)
+        cache_values["breakpoints"] = sorted(values["breakpoints"])
+        cache_values["tracer"] = trace_generator.read_tracer_url_and_sum_from_toml()
+        cache_values["schema"] = 3
+        cache_values["extra_jvm_args"] = self.extra_jvm_args
+        cache_values["identity_mode"] = "content" if self.cache_identity is not None else "paths"
+        key = hashlib.sha256(json.dumps(cache_values, sort_keys=True).encode()).hexdigest()
         with self._condition:
             if self._closed:
                 raise RuntimeError("Rendering session is closed")
