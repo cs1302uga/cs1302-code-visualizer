@@ -85,6 +85,12 @@ not a record of completed work or a substitute for fresh validation.
   `default` and `compact` require regeneration with `inline_strings=False`.
   The renderer must not invent reference IDs. Revisit only if the trace format
   provides enough identity information.
+- **Tracer static fields:** tracer 4.4 records each static once under its declaring
+  submitted class, excluding inherited aliases and JDK/classpath-supertype statics.
+  Regenerate stored traces to adopt this behavior; objects reachable only through
+  removed statics and redundant exit snapshots may disappear. Revisit when upstream
+  ownership or ordering changes; see the
+  [static-field example](tracer-compatibility/README.md#declaring-class-static-fields).
 - **Tracer source metadata:** metadata does not imply source-file navigation in
   the visualizer, and library frame paths may be absent from the submitted source
   map. Revisit when adding navigation or changing tracer versions.

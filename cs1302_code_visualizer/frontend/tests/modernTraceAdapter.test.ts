@@ -12,6 +12,32 @@ import {
 import { prepareStringTrace } from "../js/stringStyle";
 
 describe("modernTraceAdapter", () => {
+  it("preserves flat declaring-class statics from the tracer", () => {
+    const trace: ModernTrace = {
+      code: "", steps: [{ line: 1, statics: [
+        { name: "demo.Child.zebra", type: "char", value: "Z", final: true },
+        { name: "demo.Child.alpha", type: "int", value: 2 },
+        { name: "demo.Child.hidden", type: "int", value: 3 },
+        { name: "demo.Parent.hidden", type: "int", value: 4 },
+        { name: "demo.Parent.shared", type: "Object", value: { ref: 69 } },
+        { name: "__proto__", type: "Object", value: null },
+      ] }],
+    };
+    const original = structuredClone(trace);
+    const step = (convertModernTraceToOpt(trace).trace as any[])[0];
+    expect(step.ordered_globals).toEqual(trace.steps![0].statics!.map(field => "name" in field ? field.name : ""));
+    expect(step.globals["demo.Child.zebra"]).toEqual(["CHAR-LITERAL", "Z"]);
+    expect(step.globals["demo.Child.alpha"]).toBe(2);
+    expect(step.globals["demo.Child.hidden"]).toBe(3);
+    expect(step.globals["demo.Parent.hidden"]).toBe(4);
+    expect(step.globals["demo.Parent.shared"]).toEqual(["REF", 69]);
+    expect(step.globals_attrs["demo.Child.zebra"]).toEqual({ type: "char", final: true });
+    expect(step.globals_attrs["demo.Parent.shared"]).toEqual({ type: "Object", final: false });
+    expect(step.globals["__proto__"]).toBeNull();
+    expect(Object.getPrototypeOf(step.globals)).toBeNull();
+    expect(trace).toEqual(original);
+  });
+
   describe("isModernTrace", () => {
     it("identifies trace with format='modern'", () => {
       expect(isModernTrace({ code: "", format: "modern" })).toBe(true);

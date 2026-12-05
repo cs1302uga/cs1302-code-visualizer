@@ -64,7 +64,7 @@ export interface ModernStep {
   event?: string;
   method?: string;
   callStack?: ModernFrame[];
-  statics?: ModernStaticGroup[];
+  statics?: (ModernStaticGroup | ModernField)[];
   heap?: Record<string, ModernHeapObject>;
   stdout?: string;
   stderr?: string;
@@ -237,6 +237,16 @@ export function convertModernTraceToOpt(modernTrace: ModernTrace): Record<string
     // 2. Convert statics to globals
     if (Array.isArray(step.statics)) {
       step.statics.forEach((staticGroup) => {
+        if ("name" in staticGroup) {
+          const globalKey = staticGroup.name;
+          optStep["ordered_globals"].push(globalKey);
+          optStep["globals"][globalKey] = encodeValue(staticGroup.value, staticGroup.type);
+          optStep["globals_attrs"][globalKey] = {
+            type: staticGroup.type,
+            final: staticGroup.final ?? false,
+          };
+          return;
+        }
         const rawName = staticGroup.className || "";
         const className = rawName.split(".").pop() || rawName;
         if (Array.isArray(staticGroup.fields)) {
