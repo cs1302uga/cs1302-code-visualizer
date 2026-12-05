@@ -1,4 +1,4 @@
-# Tracer 4.3 compatibility example
+# Tracer compatibility examples
 
 [Main.java](Main.java) demonstrates the date/time and set inspection supplied by
 [tracer 4.3.0](https://github.com/cs1302uga/cs1302-tracer/releases/tag/v4.3.0).
@@ -43,3 +43,19 @@ input consumed there can be absent from the logical input cursor, including
 after later observed reads. Reader observation resumes when the accessor
 finishes. See the [continuing compatibility exceptions](../known-exceptions.md)
 and the [tagged upstream compatibility notes](https://github.com/cs1302uga/cs1302-tracer/blob/v4.3.0/CHANGELOG.md#unreleased).
+
+## Declaring-class static fields
+
+[StaticFields.java](StaticFields.java) exercises the static-field behavior in
+[tracer 4.4.0](https://github.com/cs1302uga/cs1302-tracer/releases/tag/v4.4.0).
+Each static field appears once under its declaring submitted class. Classes are
+ordered by binary name and fields retain class-file declaration order, so
+`StaticFields.zebra` precedes `StaticFields.alpha`. `StaticFields.hidden` and `ZBase.hidden` remain distinct;
+`ZBase.inherited` and `ZBase.shared` do not acquire duplicate `StaticFields` entries.
+The inherited implementation statics from `ArrayList` are absent.
+
+The regression tests exercise both trace formats, SVG labels and reference
+metadata, and consecutive jobs with different static values in one batch worker.
+Existing trace files remain renderable, but regenerate them to adopt the corrected
+static ownership and ordering. Removing implementation-only statics can also
+remove objects reachable only through those fields and redundant exit snapshots.
