@@ -17,6 +17,7 @@ export interface ModernLocal {
  * Represents a call stack frame in modern trace format.
  */
 export interface ModernFrame {
+  callId?: number;
   methodName: string;
   line: number;
   isHighlighted?: boolean;
@@ -223,8 +224,10 @@ export function convertModernTraceToOpt(modernTrace: ModernTrace): Record<string
             frame.isHighlighted ?? (frameIdx === step.callStack!.length - 1),
           is_zombie: false,
           is_parent: false,
-          frame_id: frameIdx,
-          unique_hash: `${frame.methodName}:${frame.line}:${frameIdx}`,
+          frame_id: frame.callId ?? frameIdx,
+          unique_hash: frame.callId != null
+            ? `call:${frame.callId}`
+            : `${frame.methodName}:${frame.line}:${frameIdx}`,
           parent_frame_id_list: [],
           encoded_locals: encodedLocals,
           locals_attrs: localsAttrs,

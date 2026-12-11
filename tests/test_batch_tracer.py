@@ -651,6 +651,38 @@ def test_failed_result_preserves_metadata_and_guest_stderr(mock_tracer_env, trac
     client.close()
 
 
+@pytest.mark.parametrize(
+    "status,reason,phase",
+    [
+        ("failed", "class_path_error", "compile"),
+        ("failed", "compile_error", "compile"),
+        ("stopped", "source_analysis_timeout", "analyze"),
+        ("stopped", "timeout", "trace"),
+    ],
+)
+def test_preparation_and_deadline_results_preserve_v5_metadata(status, reason, phase):
+    result = {
+        "status": status,
+        "stopReason": reason,
+        "phase": phase,
+        "complete": False,
+        "diagnostics": ["preparation or tracing stopped"],
+        "args": ["", "-x"],
+        "classPathError": {"entry": "missing.jar", "path": "/missing.jar", "reason": "not_found"}
+        if reason == "class_path_error"
+        else None,
+        "trace": None,
+    }
+    future = concurrent.futures.Future()
+    with BatchTracerClient() as client:
+        client._handle_response(future, BatchTraceJob(source="class Driver {}"), {"result": result})
+    with pytest.raises(CodeVisTraceGeneratorError) as caught:
+        future.result()
+    assert caught.value.batch_result == result
+    assert caught.value.partial_trace is None
+    assert "preparation or tracing stopped" in caught.value.__notes__
+
+
 def test_failed_partial_trace_uses_success_normalization():
     client = BatchTracerClient()
     future = concurrent.futures.Future()

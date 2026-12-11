@@ -1,6 +1,6 @@
 [project]
 name = "cs1302-code-visualizer"
-version = "0.20.4"
+version = "0.20.5"
 description = "Visualize Java program memory state and output a screenshot."
 authors = [
     {name = "Gabe Livengood", email = "timothy.livengood@uga.edu"},
@@ -30,8 +30,8 @@ dependencies = [
 ]
 
 [tool.cs1302-code-visualizer]
-tracer-url  = "https://github.com/cs1302uga/cs1302-tracer/releases/download/v4.4.0/code-tracer.jar"
-tracer-sha256 = "8e008069cee0baf2b06e76d1e6846f86465373ada84333a64e2c450c1dcbb61a"
+tracer-url  = "https://github.com/cs1302uga/cs1302-tracer/releases/download/v5.0.0/code-tracer.jar"
+tracer-sha256 = "a829e04f2460e9de1041a60fdb0b9a88b98446183fc3ad14677807fe6f335ca0"
 
 [tool.cs1302book.system-dependencies]
 system-dependencies = [

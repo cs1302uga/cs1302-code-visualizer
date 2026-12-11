@@ -73,6 +73,14 @@ not a record of completed work or a substitute for fresh validation.
 
 ## Compatibility
 
+- **Frame identity exhaustion:** the pinned tracer 5.0.0 uses an unchecked Java
+  `int` allocator. After allocating invocation ID `2147483647`, it can wrap to
+  negative values, which its serializers treat as unassigned identities. The
+  visualizer cannot recover distinct invocations from those fallback IDs.
+  Revisit when the pinned release guards exhaustion or provides a wider lossless
+  identity contract. See the
+  [published allocator](https://github.com/cs1302uga/cs1302-tracer/blob/v5.0.0/src/main/java/cs1302/tracer/internal/trace/FrameCallTracker.java)
+  and the [migration guidance](tracer-compatibility/README.md#tracer-50-migration).
 - **Module-level name:** `DISABLE_HEADLESS_MODE` remains available despite having
   no internal reads. Removing it requires a deliberate compatibility decision,
   not merely an unused-variable cleanup. Revisit during API deprecation review.
