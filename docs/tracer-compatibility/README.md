@@ -16,9 +16,15 @@ results automatically.
 
 Zero is a valid `callId`; the adapter checks for absence instead of truthiness.
 Identities are local to one trace and can repeat in subsequent batch jobs.
-The tracer's nonnegative Java `int` range is exactly representable in JavaScript.
-The published 5.0.0 allocator has an extreme-range overflow limitation described
-in [known exceptions](../known-exceptions.md#compatibility).
+Numeric identities range from `0` through `2147483647`, inclusive, and are exactly
+representable in JavaScript. The pinned
+[tracer 5.0.1](https://github.com/cs1302uga/cs1302-tracer/releases/tag/v5.0.1)
+rejects a new invocation when that range is exhausted, preserving existing live
+IDs instead of wrapping to positional fallbacks as 5.0.0 could. Failure uses the
+existing `tracer_error` handling; this guard does not make the identity range
+unlimited or repair saved traces affected by older overflow. Ordinary IDs, JSON
+field types, and rendering keys are unchanged. See the
+[upstream identity contract](https://cs1302uga.github.io/cs1302-tracer/docs/5.0.1/reference/output/#frame-invocation-identity).
 
 The ordinary visualizer CLI reads Java files as source text and submits that
 text to the tracer on stdin. It retains this behavior: neighboring source files
