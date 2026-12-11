@@ -1,5 +1,48 @@
 # Tracer compatibility examples
 
+## Tracer 5.0 migration
+
+[Tracer 5.0.0](https://github.com/cs1302uga/cs1302-tracer/releases/tag/v5.0.0)
+adds invocation identities and changes preparation-error and source-discovery
+semantics while retaining result-envelope schema version 1.
+
+Modern frames now use `callId` for identity. The visualizer preserves that ID
+across source-line changes and distinguishes recursive and repeated calls at
+the same stack depth. Saved modern traces without `callId` retain the legacy
+fallback; regenerate them to obtain invocation identities. Python Tutor traces
+already carry their own `frame_id` and `unique_hash` values. The trace cache key
+includes the tracer URL and checksum, so this upgrade invalidates older cached
+results automatically.
+
+Zero is a valid `callId`; the adapter checks for absence instead of truthiness.
+Identities are local to one trace and can repeat in subsequent batch jobs.
+The tracer's nonnegative Java `int` range is exactly representable in JavaScript.
+The published 5.0.0 allocator has an extreme-range overflow limitation described
+in [known exceptions](../known-exceptions.md#compatibility).
+
+The ordinary visualizer CLI reads Java files as source text and submits that
+text to the tracer on stdin. It retains this behavior: neighboring source files
+do not silently override explicit binary dependencies. When using the Python
+API's `extra_tracer_args` to request tracer `--input` file mode, or generating
+multi-file galleries, v5 can discover neighboring sources. Discovered source
+now wins over a matching class-path binary even when the binary is newer.
+Keep conflicting source outside discovery roots if the binary must win.
+
+Class-path preparation failures now use `class_path_error`, with structured
+`classPathError` details; Java compilation failures retain `compile_error`.
+Source-analysis deadline expiry uses `source_analysis_timeout`, while runtime
+deadline expiry retains `timeout`. Batch errors preserve these fields in
+`CodeVisTraceGeneratorError.batch_result`; one-shot errors preserve the tracer's
+stdout and stderr. Callers that inspect stop reasons should recognize the new
+values. Additive fields such as `args` do not add a new visualizer CLI option.
+
+The v5 regression tests exercise both output formats and reused batch workers,
+real-browser playback, conflicting source/binary selection, and error metadata.
+The existing date/time, collection, source-metadata, and static-field tests
+remain part of the compatibility suite.
+
+## Date/time and set inspection
+
 [Main.java](Main.java) demonstrates the date/time and set inspection supplied by
 [tracer 4.3.0](https://github.com/cs1302uga/cs1302-tracer/releases/tag/v4.3.0).
 The regression tests use this same source with both trace formats and consecutive
